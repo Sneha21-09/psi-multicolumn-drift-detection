@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Upload Dataset - PSI System</title>
+
+<style>
+
+/* BACKGROUND */
+body{
+    margin:0;
+    font-family:"Segoe UI",sans-serif;
+    color:white;
+    background:
+    linear-gradient(rgba(10,15,40,0.8),rgba(10,15,40,0.9)),
+    url("bg.png") center/cover fixed;
+}
+
+/* HEADER */
+.header{
+    text-align:center;
+    padding:50px 20px 20px;
+}
+
+.header h1{
+    font-size:36px;
+}
+
+.header p{
+    opacity:0.8;
+}
+
+/* CONTAINER */
+.container{
+    width:90%;
+    max-width:1000px;
+    margin:auto;
+    padding:30px;
+    border-radius:20px;
+    background:rgba(255,255,255,0.06);
+    backdrop-filter:blur(20px);
+}
+
+/* GRID */
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:30px;
+}
+
+/* BOX */
+.box{
+    padding:25px;
+    border-radius:18px;
+    background:rgba(255,255,255,0.05);
+}
+
+/* COLORS */
+.ref{border:2px solid rgba(100,180,255,0.5);}
+.curr{border:2px solid rgba(255,140,80,0.6);}
+
+/* UPLOAD AREA */
+.upload-area{
+    border:2px dashed rgba(255,255,255,0.3);
+    padding:30px;
+    border-radius:15px;
+    text-align:center;
+    margin-top:15px;
+}
+
+/* BUTTON */
+.file-btn{
+    margin-top:15px;
+    padding:10px 20px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    color:white;
+}
+
+.ref .file-btn{
+    background:linear-gradient(135deg,#3b82f6,#60a5fa);
+}
+
+.curr .file-btn{
+    background:linear-gradient(135deg,#ff6a00,#ff914d);
+}
+
+/* INFO */
+.info{
+    margin-top:15px;
+    font-size:14px;
+}
+
+/* REQUIREMENTS */
+.requirements{
+    margin-top:30px;
+    text-align:center;
+    opacity:0.85;
+}
+
+/* MAIN BUTTON */
+.upload-btn{
+    display:block;
+    margin:30px auto 10px;
+    padding:14px 40px;
+    font-size:18px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    background:linear-gradient(135deg,#ff7a18,#ffb347);
+    color:white;
+    transition:0.3s;
+}
+
+.upload-btn:hover{
+    transform:scale(1.05);
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h1>Upload Datasets for Drift Monitoring</h1>
+    <p>Provide reference and current datasets to detect distribution changes</p>
+</div>
+
+<div class="container">
+
+    <div class="grid">
+
+        <!-- REFERENCE -->
+        <div class="box ref">
+            <h3>📘 Reference Dataset</h3>
+
+            <div class="upload-area">
+                <p>Drag & Drop Files Here</p>
+                <p>or</p>
+                <input type="file" id="refFile" hidden accept=".csv">
+                <button class="file-btn" onclick="refFile.click()">Choose File</button>
+            </div>
+
+            <div class="info">
+                ✔ File: <span id="refName">None</span><br>
+                ✔ Rows: <span id="refRows">0</span>
+            </div>
+        </div>
+
+        <!-- CURRENT -->
+        <div class="box curr">
+            <h3>📙 Current Dataset</h3>
+
+            <div class="upload-area">
+                <p>Drag & Drop Files Here</p>
+                <p>or</p>
+                <input type="file" id="currFile" hidden accept=".csv">
+                <button class="file-btn" onclick="currFile.click()">Choose File</button>
+            </div>
+
+            <div class="info">
+                ✔ File: <span id="currName">None</span><br>
+                ✔ Rows: <span id="currRows">0</span>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="requirements">
+        ⚠ Data Requirements:<br>
+        • Numeric columns only<br>
+        • Same schema for both datasets<br>
+        • No missing values preferred
+    </div>
+
+    <button class="upload-btn" onclick="submitDatasets()">🚀 Upload Dataset</button>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+<script>
+
+/* GET ELEMENTS */
+const refInput = document.getElementById("refFile");
+const currInput = document.getElementById("currFile");
+
+const refName = document.getElementById("refName");
+const currName = document.getElementById("currName");
+
+const refRows = document.getElementById("refRows");
+const currRows = document.getElementById("currRows");
+
+
+/* STORE PARSED DATA */
+let refParsed = null;
+let currParsed = null;
+
+
+/* FILE LOAD HANDLER */
+function parseFile(file, isRef){
+
+    Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        dynamicTyping: true,
+
+        complete: function(results){
+
+            let data = {};
+            let rows = 0;
+
+            results.data.forEach(row => {
+
+                let hasValid = false;
+
+                Object.keys(row).forEach(col => {
+
+                    // ignore Date/Time
+                    if(col === "Date" || col === "Time") return;
+
+                    let val = row[col];
+
+                    if(val !== null && val !== "" && val !== -200 && !isNaN(val)){
+
+                        if(!data[col]) data[col] = [];
+                        data[col].push(Number(val));
+                        hasValid = true;
+                    }
+                });
+
+                if(hasValid) rows++;
+            });
+
+            if(isRef){
+                refParsed = data;
+                refRows.innerText = rows;
+            }else{
+                currParsed = data;
+                currRows.innerText = rows;
+            }
+        }
+    });
+}
+
+
+refInput.addEventListener("change", e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+
+    refName.innerText = file.name;
+    parseFile(file, true);
+});
+
+currInput.addEventListener("change", e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+
+    currName.innerText = file.name;
+    parseFile(file, false);
+});
+
+
+function submitDatasets(){
+
+    if(!refParsed || !currParsed){
+        alert("Please upload both datasets first!");
+        return;
+    }
+
+    /* FIND COMMON COLUMNS */
+    const commonCols = Object.keys(refParsed).filter(col =>
+        currParsed[col]
+    );
+
+    if(commonCols.length === 0){
+        alert("❌ No matching numeric columns found!");
+        return;
+    }
+
+    let cleanRef = {};
+    let cleanCurr = {};
+
+    commonCols.forEach(col=>{
+        cleanRef[col] = refParsed[col];
+        cleanCurr[col] = currParsed[col];
+    });
+
+    localStorage.setItem("referenceData", JSON.stringify(cleanRef));
+    localStorage.setItem("currentData", JSON.stringify(cleanCurr));
+
+    alert("✅ Dataset uploaded successfully!\nColumns: " + commonCols.length);
+
+    window.location.href = "index.html";
+}
+
+</script>
+
+</body>
+</html>

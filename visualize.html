@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visualize - PSI System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+    margin:0;
+    font-family:"Segoe UI",sans-serif;
+    color:white;
+    background:
+    linear-gradient(rgba(10,15,40,0.9),rgba(10,15,40,0.95)),
+    url("bg.png") center/cover fixed;
+}
+
+.header{
+    text-align:center;
+    padding:30px;
+    font-size:30px;
+    font-weight:bold;
+}
+
+.container{
+    padding:20px 40px;
+}
+
+/* GRID */
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+
+/* CARD */
+.card{
+    background:rgba(255,255,255,0.06);
+    padding:20px;
+    border-radius:15px;
+    backdrop-filter:blur(15px);
+}
+
+/* DROPDOWN */
+select{
+    padding:10px;
+    border-radius:10px;
+    border:none;
+    margin-bottom:20px;
+}
+
+/* LIST */
+.list{
+    line-height:1.8;
+}
+
+/* BAR */
+.bar{
+    height:12px;
+    background:#333;
+    border-radius:5px;
+    overflow:hidden;
+    margin:5px 0;
+}
+
+.fill{
+    height:100%;
+    background:linear-gradient(90deg,#ff7a18,#ffb347);
+}
+
+/* FOOTER */
+.footer{
+    text-align:center;
+    padding:20px;
+    opacity:0.7;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">📊 Visualize Page</div>
+
+<div class="container">
+
+<select id="featureSelect"></select>
+
+<div class="grid">
+
+<!-- DISTRIBUTION -->
+<div class="card">
+<h3>Distribution Comparison</h3>
+<canvas id="distChart"></canvas>
+</div>
+
+<!-- CONTRIBUTION -->
+<div class="card">
+<h3>Feature Contribution</h3>
+<div id="contribution"></div>
+</div>
+
+<!-- MEAN VAR -->
+<div class="card">
+<h3>Mean & Variance Shift</h3>
+<canvas id="mvChart"></canvas>
+</div>
+
+<!-- PIE -->
+<div class="card">
+<h3>Risk Breakdown</h3>
+<canvas id="pieChart"></canvas>
+</div>
+
+<!-- TREND -->
+<div class="card">
+<h3>Drift Trend</h3>
+<canvas id="trendChart"></canvas>
+</div>
+
+<!-- CONTROL -->
+<div class="card">
+<h3>Control Chart</h3>
+<canvas id="controlChart"></canvas>
+</div>
+
+<!-- TOP FEATURES -->
+<div class="card">
+<h3>Top Drifting Features</h3>
+<div id="topFeatures" class="list"></div>
+</div>
+
+<!-- INTERPRETATION -->
+<div class="card">
+<h3>Interpretation</h3>
+<div id="interpretation"></div>
+</div>
+
+</div>
+
+</div>
+
+<!-- NEW: STATISTICS -->
+<div class="card">
+<h3>Statistical Validation</h3>
+<div id="statsBox"></div>
+</div>
+
+<!-- NEW: EXPLAINABLE AI -->
+<div class="card">
+<h3>Explainable Insights</h3>
+<div id="explainBox"></div>
+</div>
+
+<div class="footer">PSI Early Warning System</div>
+
+<script>
+
+/* LOAD + FIX FORMAT */
+let refRaw = JSON.parse(localStorage.getItem("referenceData")) || [];
+let currRaw = JSON.parse(localStorage.getItem("currentData")) || [];
+
+function convert(data){
+    if(!Array.isArray(data)) return data;
+
+    if(typeof data[0] === "number"){
+        return { Feature1: data };
+    }
+
+    let cols = {};
+    data.forEach(row=>{
+        Object.keys(row).forEach(k=>{
+            let val = Number(row[k]);
+            if(!isNaN(val)){
+                if(!cols[k]) cols[k]=[];
+                cols[k].push(val);
+            }
+        });
+    });
+
+    return cols;
+}
+
+const refData = convert(refRaw);
+const currData = convert(currRaw);
+
+/* VALID COLUMNS */
+const columns = Object.keys(refData).filter(col =>
+    currData[col] &&
+    refData[col].length &&
+    currData[col].length
+);
+
+/* FUNCTIONS */
+function mean(a){ return a.reduce((s,v)=>s+v,0)/a.length; }
+function variance(a){
+    let m=mean(a);
+    return a.reduce((s,v)=>s+(v-m)**2,0)/a.length;
+}
+function psi(ref,curr){
+    let min=Math.min(...ref,...curr);
+    let max=Math.max(...ref,...curr);
+    if(min===max) return 0;
+
+    let w=(max-min)/10;
+    let val=0;
+
+    for(let i=0;i<10;i++){
+        let s=min+i*w, e=s+w;
+
+        let r=ref.filter(v=>v>=s&&v<e).length/ref.length;
+        let c=curr.filter(v=>v>=s&&v<e).length/curr.length;
+
+        if(r===0) r=0.0001;
+        if(c===0) c=0.0001;
+
+        val+=(c-r)*Math.log(c/r);
+    }
+    return val;
+}
+
+/* ANALYSIS */
+let results=[];
+
+columns.forEach(col=>{
+    results.push({
+        col,
+        psi:psi(refData[col],currData[col]),
+        mean:Math.abs(mean(refData[col])-mean(currData[col])),
+        var:Math.abs(variance(refData[col])-variance(currData[col]))
+    });
+});
+
+results.sort((a,b)=>b.psi-a.psi);
+
+/* DROPDOWN */
+const select=document.getElementById("featureSelect");
+
+columns.forEach(c=>{
+    let o=document.createElement("option");
+    o.value=c;
+    o.text=c;
+    select.appendChild(o);
+});
+
+/* CONTRIBUTION */
+let total=results.reduce((s,r)=>s+r.psi,0);
+if(total===0) total=1;
+
+let html="";
+results.slice(0,5).forEach(r=>{
+    let p=((r.psi/total)*100).toFixed(1);
+    html+=`${r.col} ${p}%
+    <div class="bar"><div class="fill" style="width:${p}%"></div></div>`;
+});
+document.getElementById("contribution").innerHTML=html;
+
+/* TOP FEATURES */
+let tf="";
+if(results.length===0){
+    tf="No features detected";
+}else{
+    results.slice(0,3).forEach((r,i)=>{
+        let level =
+            r.psi>0.5?"🔴 High":
+            r.psi>0.25?"🟠 Medium":
+            "🟢 Low";
+
+        tf+=`${i+1}. ${r.col} → ${level} Drift<br>`;
+    });
+}
+document.getElementById("topFeatures").innerHTML=tf;
+
+/* INTERPRETATION */
+let avgPSI = results.length ? results.reduce((s,r)=>s+r.psi,0)/results.length : 0;
+let risk = avgPSI>0.5 ? "HIGH" : avgPSI>0.25 ? "MEDIUM" : "LOW";
+let topFeature = results.length ? results[0].col : "N/A";
+
+document.getElementById("interpretation").innerHTML=`
+<ul>
+<li><b>Major drift detected in:</b> ${topFeature}</li>
+<li><b>${results.length}</b> features analyzed</li>
+<li><b>Average PSI:</b> ${avgPSI.toFixed(2)}</li>
+<li><b>System Risk Level:</b> ${risk}</li>
+</ul>
+`;
+
+/* CHARTS */
+let distChart, mvChart;
+
+function updateCharts(col){
+
+    const ref=refData[col];
+    const curr=currData[col];
+
+    let labels=[...Array(10)].map((_,i)=>"Bin "+(i+1));
+
+    let refBins=new Array(10).fill(0);
+    let currBins=new Array(10).fill(0);
+
+    let min=Math.min(...ref,...curr);
+    let max=Math.max(...ref,...curr);
+    let w=(max-min)/10;
+
+    ref.forEach(v=>{
+        let i=Math.min(Math.floor((v-min)/w),9);
+        refBins[i]++;
+    });
+
+    curr.forEach(v=>{
+        let i=Math.min(Math.floor((v-min)/w),9);
+        currBins[i]++;
+    });
+
+    if(distChart) distChart.destroy();
+
+    distChart=new Chart(document.getElementById("distChart"),{
+        type:"line",
+        data:{
+            labels,
+            datasets:[
+                {label:"Reference",data:refBins,borderColor:"#36d1dc"},
+                {label:"Current",data:currBins,borderColor:"#ff7a18"}
+            ]
+        }
+    });
+
+    if(mvChart) mvChart.destroy();
+
+    mvChart=new Chart(document.getElementById("mvChart"),{
+        type:"bar",
+        data:{
+            labels:["Mean Shift","Variance Shift"],
+            datasets:[{
+                data:[
+                    Math.abs(mean(ref)-mean(curr)),
+                    Math.abs(variance(ref)-variance(curr))
+                ]
+            }]
+        }
+    });
+}
+
+if(columns.length){
+    updateCharts(columns[0]);
+}
+
+select.onchange=e=>updateCharts(e.target.value);
+
+/* 1. RISK BREAKDOWN FIX */
+
+const pieCanvas = document.getElementById("pieChart");
+
+if(pieCanvas && results.length){
+
+    const totalPSI = results.reduce((s,r)=>s+r.psi,0) || 1;
+    const totalMean = results.reduce((s,r)=>s+r.mean,0) || 1;
+    const totalVar = results.reduce((s,r)=>s+r.var,0) || 1;
+
+    new Chart(pieCanvas,{
+        type:"pie",
+        data:{
+            labels:["PSI","Mean Shift","Variance"],
+            datasets:[{
+                data:[
+                    totalPSI,
+                    totalMean,
+                    totalVar
+                ],
+                backgroundColor:[
+                    "#36d1dc",
+                    "#ff7a18",
+                    "#ff4e50"
+                ]
+            }]
+        }
+    });
+}
+
+
+/* ========================= */
+/* ✅ 2. DRIFT TREND FIX */
+/* ========================= */
+
+const trendCanvas = document.getElementById("trendChart");
+
+if(trendCanvas && results.length){
+
+    new Chart(trendCanvas,{
+        type:"line",
+        data:{
+            labels: results.map((r,i)=> r.col || ("F"+i)),
+            datasets:[{
+                label:"PSI Drift",
+                data: results.map(r=>r.psi),
+                borderColor:"#36d1dc",
+                fill:false,
+                tension:0.3
+            }]
+        }
+    });
+}
+
+/* 3. CONTROL CHART FIX */
+
+const controlCanvas = document.getElementById("controlChart");
+
+if(controlCanvas && results.length){
+
+    const values = results.map(r=>r.psi);
+
+    const m = mean(values);
+    const std = Math.sqrt(variance(values));
+
+    const UCL = m + 2*std;
+    const LCL = m - 2*std;
+
+    new Chart(controlCanvas,{
+        type:"line",
+        data:{
+            labels: results.map((_,i)=>i+1),
+            datasets:[
+                {
+                    label:"PSI",
+                    data:values,
+                    borderColor:"#36d1dc"
+                },
+                {
+                    label:"UCL",
+                    data:values.map(()=>UCL),
+                    borderColor:"#ff4e50",
+                    borderDash:[5,5]
+                },
+                {
+                    label:"LCL",
+                    data:values.map(()=>LCL),
+                    borderColor:"#ffb347",
+                    borderDash:[5,5]
+                }
+            ]
+        }
+    });
+}
+
+/* STAT FUNCTIONS */
+
+function tTest(a, b){
+    let m1 = mean(a), m2 = mean(b);
+    let v1 = variance(a), v2 = variance(b);
+    let n1 = a.length, n2 = b.length;
+
+    return Math.abs((m1 - m2) / Math.sqrt((v1/n1) + (v2/n2)));
+}
+
+function fTest(a, b){
+    let v1 = variance(a);
+    let v2 = variance(b);
+    if(v2 === 0) return 0;
+    return v1 > v2 ? v1/v2 : v2/v1;
+}
+
+/* ADD SCORES */
+
+results.forEach(r=>{
+    r.tScore = tTest(refData[r.col], currData[r.col]);
+    r.fScore = fTest(refData[r.col], currData[r.col]);
+});
+
+/*  STAT BOX */
+
+let statsHTML = "";
+
+results.slice(0,3).forEach(r=>{
+    statsHTML += `
+    <div>
+        <b>${r.col}</b><br>
+        T: ${r.tScore.toFixed(2)} 
+        ${r.tScore>2 ? "✔" : ""}
+        |
+        F: ${r.fScore.toFixed(2)} 
+        ${r.fScore>2 ? "✔" : ""}
+    </div>`;
+});
+
+document.getElementById("statsBox").innerHTML = statsHTML;
+
+/* EXPLAINABLE AI */
+
+let explainHTML = "";
+
+results.slice(0,3).forEach(r=>{
+
+    let msg = "";
+
+    if(r.psi > 0.5){
+        msg += "High drift. ";
+    } else if(r.psi > 0.25){
+        msg += "Moderate drift. ";
+    } else {
+        msg += "Stable. ";
+    }
+
+    if(r.tScore > 2) msg += "Mean shift significant. ";
+    if(r.fScore > 2) msg += "Variance unstable.";
+
+    explainHTML += `<div><b>${r.col}</b>: ${msg}</div>`;
+});
+
+document.getElementById("explainBox").innerHTML = explainHTML;
+
+</script>
+
+</body>
+</html>

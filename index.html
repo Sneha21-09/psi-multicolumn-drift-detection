@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSI Early Warning System</title>
+
+<style>
+
+/* GLOBAL STYLES */
+
+body{
+    margin:0;
+    font-family:"Segoe UI",sans-serif;
+    color:white;
+    background:
+        linear-gradient(rgba(10,15,40,0.85),rgba(10,15,40,0.95)),
+        url("bg.png") center/cover fixed;
+}
+
+/* NAVBAR */
+
+.navbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:20px 50px;
+}
+
+.logo{
+    font-size:24px;
+    font-weight:bold;
+}
+
+.menu{
+    display:flex;
+    gap:15px;
+}
+
+.menu a{
+    text-decoration:none;
+}
+
+.nav-btn{
+    padding:10px 18px;
+    border-radius:10px;
+    border:none;
+    background:linear-gradient(135deg,#5a7bff,#3b5bff);
+    color:white;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+.nav-btn:hover{
+    transform:translateY(-2px);
+}
+
+/* HERO SECTION */
+
+.hero{
+    text-align:center;
+    margin-top:100px;
+}
+
+.hero h1{
+    font-size:52px;
+    margin-bottom:10px;
+}
+
+.hero p{
+    font-size:20px;
+    opacity:0.85;
+}
+
+.cta-btn{
+    margin-top:25px;
+    padding:14px 30px;
+    border:none;
+    border-radius:12px;
+    font-size:18px;
+    font-weight:bold;
+    background:linear-gradient(135deg,#ff7a18,#ffb347);
+    color:white;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+.cta-btn:hover{
+    transform:scale(1.05);
+}
+
+/* SECTION */
+
+.section{
+    padding:70px 80px;
+    text-align:center;
+}
+
+.section h2{
+    margin-bottom:15px;
+}
+
+.section p{
+    opacity:0.85;
+    max-width:700px;
+    margin:auto;
+}
+
+/* FEATURE CARDS */
+
+.cards{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:25px;
+    margin-top:40px;
+}
+
+.card{
+    padding:25px;
+    border-radius:15px;
+    background:rgba(255,255,255,0.08);
+    backdrop-filter:blur(12px);
+    transition:0.3s;
+}
+
+.card:hover{
+    transform:translateY(-8px);
+}
+
+/* COLORS */
+.psi{background:linear-gradient(135deg,#ff7a18,#ff512f);}
+.mean{background:linear-gradient(135deg,#36d1dc,#5b86e5);}
+.kl{background:linear-gradient(135deg,#a18cd1,#fbc2eb);}
+.adaptive{background:linear-gradient(135deg,#43cea2,#185a9d);}
+.explain{background:linear-gradient(135deg,#f7971e,#ffd200);}
+.risk{background:linear-gradient(135deg,#ff4e50,#f9d423);}
+
+/* HOW IT WORKS */
+
+.steps{
+    display:flex;
+    justify-content:center;
+    gap:60px;
+    margin-top:40px;
+}
+
+.step{
+    text-align:center;
+}
+
+/* CAPABILITIES */
+
+.capabilities{
+    margin-top:30px;
+    text-align:left;
+    max-width:600px;
+    margin-left:auto;
+    margin-right:auto;
+}
+
+/* FOOTER\ */
+
+.footer{
+    margin-top:60px;
+    padding:20px;
+    text-align:center;
+    opacity:0.7;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+
+<div class="navbar">
+    <div class="logo">🧠 PSI Early Warning System</div>
+
+    <div class="menu">
+        <a href="upload.html"><button class="nav-btn">Upload Dataset</button></a>
+        <a href="analysis.html"><button class="nav-btn">Analysis</button></a>
+        <a href="visualize.html"><button class="nav-btn">Visualize</button></a>
+    </div>
+</div>
+
+<!-- HERO-->
+
+<div class="hero">
+    <h1>AI-Driven Distribution Drift Monitoring</h1>
+    <p>Detect data instability before system failure</p>
+
+    <button class="cta-btn" onclick="goUpload()">🚀 Get Started</button>
+</div>
+
+<!-- ABOUT -->
+
+<div class="section">
+    <h2>About</h2>
+    <p>
+        The PSI Early Warning System monitors statistical behavior of datasets
+        and detects distribution shifts using probability-based techniques.
+        It ensures system reliability and prevents model degradation.
+    </p>
+</div>
+
+<!-- FEATURES -->
+
+<div class="section">
+    <h2>Core Features</h2>
+
+    <div class="cards">
+
+        <div class="card psi">
+            <h3>PSI Monitoring</h3>
+            <p>Detects distribution drift using probability stability index</p>
+        </div>
+
+        <div class="card mean">
+            <h3>Mean & Variance Shift</h3>
+            <p>Captures statistical structural changes in data</p>
+        </div>
+
+        <div class="card kl">
+            <h3>KL Divergence</h3>
+            <p>Measures divergence between probability distributions</p>
+        </div>
+
+        <div class="card adaptive">
+            <h3>Adaptive Feature Detection</h3>
+            <p>Automatically identifies important features contributing to drift</p>
+        </div>
+
+        <div class="card explain">
+            <h3>Explainable Drift Analysis</h3>
+            <p>Shows feature-wise contribution and interpretable insights</p>
+        </div>
+
+        <div class="card risk">
+            <h3>Real-Time Risk Scoring</h3>
+            <p>Combines multiple metrics into a single risk indicator</p>
+        </div>
+
+    </div>
+</div>
+
+<!-- HOW IT WORKS -->
+
+<div class="section">
+    <h2>How It Works</h2>
+
+    <div class="steps">
+        <div class="step">
+            <h3>1️⃣ Upload Dataset</h3>
+        </div>
+
+        <div class="step">
+            <h3>2️⃣ Analyze Drift</h3>
+        </div>
+
+        <div class="step">
+            <h3>3️⃣ Visualize Insights</h3>
+        </div>
+    </div>
+</div>
+
+<!-- CAPABILITIES -->
+
+<div class="section">
+    <h2>System Capabilities</h2>
+
+    <div class="capabilities">
+        ✔ Multi-column drift detection<br><br>
+        ✔ Feature importance ranking<br><br>
+        ✔ Statistical validation (T-test, F-test)<br><br>
+        ✔ Control chart monitoring<br><br>
+        ✔ Explainable AI insights<br>
+    </div>
+</div>
+
+<!-- FOOTER -->
+
+<div class="footer">
+    Built by Sneha Singh | B.Tech Data Science | VIT Vellore
+</div>
+
+<script>
+function goUpload(){
+    window.location.href = "upload.html";
+}
+</script>
+
+</body>
+</html>

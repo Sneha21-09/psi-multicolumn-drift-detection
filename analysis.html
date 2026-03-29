@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drift Analysis - PSI System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+    margin:0;
+    font-family:"Segoe UI",sans-serif;
+    color:white;
+    background:
+    linear-gradient(rgba(10,15,40,0.9),rgba(10,15,40,0.95)),
+    url("bg.png") center/cover fixed;
+}
+
+.header{
+    padding:30px 50px;
+    font-size:28px;
+    font-weight:bold;
+}
+
+/* GRID */
+.grid{
+    display:grid;
+    grid-template-columns:1.5fr 1fr;
+    gap:20px;
+    padding:20px 50px;
+}
+
+.card{
+    background:rgba(255,255,255,0.06);
+    border-radius:15px;
+    padding:20px;
+    backdrop-filter:blur(15px);
+}
+
+/* RISK BOX */
+.risk{
+    padding:25px;
+    border-radius:15px;
+    margin-bottom:15px;
+}
+
+/* METRICS */
+.metrics{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:15px;
+    margin-bottom:20px;
+}
+
+.metric{
+    background:rgba(255,255,255,0.08);
+    padding:15px;
+    border-radius:10px;
+    text-align:center;
+}
+
+/* RIGHT PANEL */
+.right{
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+}
+
+/* BAR */
+.bar{
+    height:10px;
+    background:#333;
+    border-radius:5px;
+    overflow:hidden;
+    margin-top:5px;
+}
+
+.bar-fill{
+    height:100%;
+    background:linear-gradient(90deg,#ff7a18,#ffb347);
+}
+
+/* SELECT */
+select{
+    padding:8px;
+    border-radius:8px;
+    border:none;
+    margin-bottom:10px;
+}
+
+.footer{
+    text-align:center;
+    padding:20px;
+    opacity:0.7;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">📊 Automated Distribution Shift Analysis</div>
+
+<div class="grid">
+
+<!-- LEFT -->
+<div>
+
+    <div id="riskBox" class="risk"></div>
+
+    <div id="metrics" class="metrics"></div>
+
+    <div class="card">
+        <h3>Reference vs Current</h3>
+        <select id="featureSelect"></select>
+        <canvas id="lineChart"></canvas>
+    </div>
+
+    <!-- NEW: EXPLAINABLE AI -->
+    <div class="card">
+        <h3>Explainable AI Insights</h3>
+        <div id="explainBox"></div>
+    </div>
+
+</div>
+
+<!-- RIGHT -->
+<div class="right">
+
+    <div class="card">
+        <h3>Feature Contribution to Drift</h3>
+        <div id="contribution"></div>
+    </div>
+
+    <div class="card">
+        <h3>Risk Breakdown</h3>
+        <canvas id="pieChart"></canvas>
+    </div>
+
+    <div class="card">
+        <h3>System Interpretation</h3>
+        <div id="interpretation"></div>
+    </div>
+
+    <!-- NEW: STATISTICAL VALIDATION -->
+    <div class="card">
+        <h3>Statistical Validation</h3>
+        <div id="statsBox"></div>
+    </div>
+
+</div>
+
+</div>
+
+
+<script>
+
+// /* LOAD + FIX FORMAT */
+// let refRaw = JSON.parse(localStorage.getItem("referenceData")) || [];
+// let currRaw = JSON.parse(localStorage.getItem("currentData")) || [];
+
+// function convert(data){
+//     if(!Array.isArray(data)) return data;
+
+//     if(typeof data[0] === "number"){
+//         return { Feature1: data };
+//     }
+
+//     let cols = {};
+//     data.forEach(row=>{
+//         Object.keys(row).forEach(k=>{
+//             let val = Number(row[k]);
+//             if(!isNaN(val)){
+//                 if(!cols[k]) cols[k]=[];
+//                 cols[k].push(val);
+//             }
+//         });
+//     });
+
+//     return cols;
+// }
+
+// const refData = convert(refRaw);
+// const currData = convert(currRaw);
+
+// /* VALID COLUMNS */
+// const columns = Object.keys(refData).filter(col =>
+//     currData[col] &&
+//     refData[col].length &&
+//     currData[col].length
+// );
+
+// /* FUNCTIONS */
+// function mean(a){ return a.reduce((s,v)=>s+v,0)/a.length; }
+
+// function variance(a){
+//     let m=mean(a);
+//     return a.reduce((s,v)=>s+(v-m)**2,0)/a.length;
+// }
+
+// function psi(ref,curr){
+//     if(!ref.length || !curr.length) return 0;
+
+//     let min=Math.min(...ref,...curr);
+//     let max=Math.max(...ref,...curr);
+//     if(min===max) return 0;
+
+//     let w=(max-min)/10;
+//     let val=0;
+
+//     for(let i=0;i<10;i++){
+//         let s=min+i*w, e=s+w;
+
+//         let r=ref.filter(v=>v>=s&&v<e).length/ref.length;
+//         let c=curr.filter(v=>v>=s&&v<e).length/curr.length;
+
+//         if(r===0) r=0.0001;
+//         if(c===0) c=0.0001;
+
+//         val+=(c-r)*Math.log(c/r);
+//     }
+//     return val;
+// }
+
+// /* ANALYSIS */
+// let results=[];
+
+// columns.forEach(col=>{
+//     results.push({
+//         col,
+//         psi: psi(refData[col],currData[col]),
+//         meanShift: Math.abs(mean(refData[col])-mean(currData[col])),
+//         varShift: Math.abs(variance(refData[col])-variance(currData[col]))
+//     });
+// });
+
+// results.sort((a,b)=>b.psi-a.psi);
+
+// /* SAFE VALUES */
+// let avgPSI = results.length ? results.reduce((s,r)=>s+r.psi,0)/results.length : 0;
+// let maxPSI = results.length ? results[0].psi : 0;
+// let avgMean = results.length ? results.reduce((s,r)=>s+r.meanShift,0)/results.length : 0;
+// let avgVar = results.length ? results.reduce((s,r)=>s+r.varShift,0)/results.length : 0;
+
+// let risk = avgPSI>0.5 ? "HIGH" : avgPSI>0.25 ? "MEDIUM" : "LOW";
+// let topFeature = results.length ? results[0].col : "N/A";
+
+// /* UI */
+// document.getElementById("riskBox").innerHTML = `
+// <h2>⚠ SYSTEM STATUS: ${risk}</h2>
+// <h3>Risk Score: ${avgPSI.toFixed(2)}</h3>
+// <p>Top Feature: ${topFeature}</p>
+// `;
+
+// document.getElementById("metrics").innerHTML = `
+// <div class="metric">Avg PSI<br><b>${avgPSI.toFixed(2)}</b></div>
+// <div class="metric">Max PSI<br><b>${maxPSI.toFixed(2)}</b></div>
+// <div class="metric">Mean Shift<br><b>${avgMean.toFixed(2)}</b></div>
+// <div class="metric">Variance<br><b>${avgVar.toFixed(2)}</b></div>
+// <div class="metric">Features<br><b>${results.length}</b></div>
+// <div class="metric">Top Feature<br><b>${topFeature}</b></div>
+// `;
+
+// /* CONTRIBUTION */
+// let total = results.reduce((s,r)=>s+r.psi,0);
+// if(total===0) total=1;
+
+// let html="";
+// results.slice(0,5).forEach(r=>{
+//     let percent=((r.psi/total)*100).toFixed(1);
+//     html+=`${r.col} (${percent}%)
+//     <div class="bar"><div class="bar-fill" style="width:${percent}%"></div></div>`;
+// });
+// document.getElementById("contribution").innerHTML = html;
+
+// /* INTERPRETATION */
+// document.getElementById("interpretation").innerHTML = `
+// <ul>
+// <li><b>Major drift detected in:</b> ${topFeature}</li>
+// <li><b>${results.length}</b> features analyzed</li>
+// <li><b>Average PSI:</b> ${avgPSI.toFixed(2)}</li>
+// <li><b>System Risk Level:</b> ${risk}</li>
+// </ul>
+// `;
+
+let refData = JSON.parse(localStorage.getItem("referenceData")) || {};
+let currData = JSON.parse(localStorage.getItem("currentData")) || {};
+
+function cleanName(name){
+    return name
+        .replace(/_/g,"")
+        .replace(/\d+/g,"")
+        .trim() || name;
+}
+
+let renamedRef = {};
+let renamedCurr = {};
+
+Object.keys(refData).forEach(k=>{
+    let clean = cleanName(k);
+    renamedRef[clean] = refData[k];
+});
+
+Object.keys(currData).forEach(k=>{
+    let clean = cleanName(k);
+    renamedCurr[clean] = currData[k];
+});
+
+refData = renamedRef;
+currData = renamedCurr;
+
+const columns = Object.keys(refData).filter(col =>
+    currData[col] && refData[col].length > 0 && currData[col].length > 0
+);
+
+function mean(arr){
+    return arr.reduce((a,b)=>a+b,0)/arr.length;
+}
+
+function variance(arr){
+    const m = mean(arr);
+    return arr.reduce((s,x)=>s+(x-m)**2,0)/arr.length;
+}
+
+/* PSI */
+function calculatePSI(ref, curr){
+    let min = Math.min(...ref,...curr);
+    let max = Math.max(...ref,...curr);
+
+    if(min === max) return 0;
+
+    let width = (max-min)/10;
+    let psi = 0;
+
+    for(let i=0;i<10;i++){
+        let start=min+i*width;
+        let end=start+width;
+
+        let r = ref.filter(v=>v>=start&&v<end).length/ref.length || 0.0001;
+        let c = curr.filter(v=>v>=start&&v<end).length/curr.length || 0.0001;
+
+        psi += (c-r)*Math.log(c/r);
+    }
+
+    return psi;
+}
+
+/* ANALYSIS */
+let results = [];
+
+columns.forEach(col=>{
+    const psi = calculatePSI(refData[col], currData[col]);
+
+    results.push({
+        col,
+        psi,
+        meanShift: Math.abs(mean(refData[col]) - mean(currData[col])),
+        varShift: Math.abs(variance(refData[col]) - variance(currData[col]))
+    });
+});
+
+/* SORT */
+results.sort((a,b)=>b.psi-a.psi);
+
+/* SAFE DEFAULT */
+const topFeature = results.length ? results[0].col : "N/A";
+
+/* METRICS */
+const avgPSI = results.length ? results.reduce((s,r)=>s+r.psi,0)/results.length : 0;
+const maxPSI = results.length ? results[0].psi : 0;
+
+/* SYSTEM STATUS */
+let risk = "LOW";
+let color = "linear-gradient(135deg,#36d1dc,#5b86e5)";
+
+if(avgPSI > 0.25){
+    risk = "MEDIUM";
+    color = "linear-gradient(135deg,#ff7a18,#ffb347)";
+}
+if(avgPSI > 0.5){
+    risk = "HIGH";
+    color = "linear-gradient(135deg,#ff512f,#dd2476)";
+}
+
+document.getElementById("riskBox").style.background = color;
+
+document.getElementById("riskBox").innerHTML = `
+<h2>⚠ SYSTEM STATUS: ${risk}</h2>
+<h3>Risk Score: ${avgPSI.toFixed(2)}</h3>
+<p>Top Feature: ${topFeature}</p>
+`;
+
+/* CONTRIBUTION */
+let total = results.reduce((s,r)=>s+r.psi,0) || 1;
+
+let html = "";
+results.slice(0,5).forEach(r=>{
+    let percent = ((r.psi/total)*100).toFixed(1);
+
+    html += `
+    <div>
+        <b>${r.col}</b> (${percent}%)
+        <div class="bar">
+            <div class="bar-fill" style="width:${percent}%"></div>
+        </div>
+    </div>`;
+});
+
+document.getElementById("contribution").innerHTML = html;
+
+/* DROPDOWN */
+const select = document.getElementById("featureSelect");
+
+columns.forEach(c=>{
+    let opt = document.createElement("option");
+    opt.value = c;
+    opt.text = c;
+    select.appendChild(opt);
+});
+
+/* GRAPH */
+let chart;
+
+function updateChart(col){
+
+    const ref = refData[col];
+    const curr = currData[col];
+
+    if(!ref || !curr) return;
+
+    const bins = 10;
+    const labels = Array.from({length:bins},(_,i)=>"Bin "+(i+1));
+
+    let refBins = new Array(bins).fill(0);
+    let currBins = new Array(bins).fill(0);
+
+    let min = Math.min(...ref,...curr);
+    let max = Math.max(...ref,...curr);
+
+    if(min === max){
+        min -= 1;
+        max += 1;
+    }
+
+    let w = (max-min)/bins;
+
+    ref.forEach(v=>{
+        let i = Math.min(Math.floor((v-min)/w), bins-1);
+        refBins[i]++;
+    });
+
+    curr.forEach(v=>{
+        let i = Math.min(Math.floor((v-min)/w), bins-1);
+        currBins[i]++;
+    });
+
+    if(chart) chart.destroy();
+
+    chart = new Chart(document.getElementById("lineChart"),{
+        type:"line",
+        data:{
+            labels,
+            datasets:[
+                {label:"Reference", data:refBins, borderColor:"#36d1dc"},
+                {label:"Current", data:currBins, borderColor:"#ff7a18"}
+            ]
+        }
+    });
+}
+
+/* INIT */
+select.onchange = e => updateChart(e.target.value);
+
+if(columns.length > 0){
+    updateChart(columns[0]);
+}
+
+/* RISK BREAKDOWN PIE */
+new Chart(document.getElementById("pieChart"),{
+    type:"pie",
+    data:{
+        labels:["PSI Contribution","Remaining"],
+        datasets:[{
+            data:[avgPSI, Math.max(1-avgPSI,0.01)],
+            backgroundColor:["#ff7a18","#444"]
+        }]
+    }
+});
+
+/* INTERPRETATION */
+document.getElementById("interpretation").innerHTML = `
+<ul>
+<li>Major drift detected in: <b>${topFeature}</b></li>
+<li>${results.length} features analyzed</li>
+<li>Average PSI = ${avgPSI.toFixed(2)}</li>
+<li>System Risk Level: <b>${risk}</b></li>
+</ul>
+`;
+
+/* STATISTICAL FUNCTIONS */
+
+function tTest(a, b){
+    let m1 = mean(a), m2 = mean(b);
+    let v1 = variance(a), v2 = variance(b);
+    let n1 = a.length, n2 = b.length;
+
+    return Math.abs((m1 - m2) / Math.sqrt((v1/n1) + (v2/n2)));
+}
+
+function fTest(a, b){
+    let v1 = variance(a);
+    let v2 = variance(b);
+    if(v2 === 0) return 0;
+    return v1 > v2 ? v1/v2 : v2/v1;
+}
+
+/*ADD INTO RESULTS */
+
+results.forEach(r=>{
+    r.tScore = tTest(refData[r.col], currData[r.col]);
+    r.fScore = fTest(refData[r.col], currData[r.col]);
+});
+
+/* STATISTICAL BOX */
+
+let statsHTML = "";
+
+results.slice(0,3).forEach(r=>{
+    statsHTML += `
+    <div style="margin-bottom:10px">
+        <b>${r.col}</b><br>
+        T-score: ${r.tScore.toFixed(2)} 
+        ${r.tScore>2 ? "✔ Significant Mean Change" : ""}
+        <br>
+        F-score: ${r.fScore.toFixed(2)} 
+        ${r.fScore>2 ? "✔ Variance Shift Detected" : ""}
+    </div>`;
+});
+
+document.getElementById("statsBox").innerHTML = statsHTML;
+
+/* EXPLAINABLE AI */
+
+let explainHTML = "";
+
+results.slice(0,3).forEach(r=>{
+
+    let text = "";
+
+    if(r.psi > 0.5){
+        text += "High drift detected. ";
+    } else if(r.psi > 0.25){
+        text += "Moderate drift. ";
+    } else {
+        text += "Stable feature. ";
+    }
+
+    if(r.tScore > 2){
+        text += "Mean significantly changed. ";
+    }
+
+    if(r.fScore > 2){
+        text += "Variance unstable. ";
+    }
+
+    explainHTML += `
+    <div style="margin-bottom:10px">
+        <b>${r.col}</b>: ${text}
+    </div>`;
+});
+
+document.getElementById("explainBox").innerHTML = explainHTML;
+
+</script>
+
+</body>
+</html>
